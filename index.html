@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Penjadwalan Kelas</title>
+    <!-- Menggunakan Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FONT BARU: Menggunakan Google Fonts (Poppins) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- TAMPILAN BARU: Style tambahan untuk estetika -->
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f0f4f8; /* Warna latar belakang lebih lembut */
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+            border: 1px solid #e5e7eb;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            transform: translateY(-2px);
+        }
+        .table-cell-content {
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+        .editable-cell {
+             cursor: pointer;
+        }
+        .editable-cell:hover .table-cell-content {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+        .btn-primary {
+            @apply w-full bg-sky-600 text-white py-2 px-4 rounded-md font-semibold hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition shadow-sm hover:shadow-lg;
+        }
+        .btn-secondary {
+             @apply bg-sky-500 text-white px-4 py-2 rounded-md hover:bg-sky-600 transition shadow-sm;
+        }
+
+        /* Gradient untuk Halaman Login */
+        #login-container {
+             background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%);
+        }
+        
+        /* Style untuk mode cetak */
+        @media print {
+            body * { visibility: hidden; }
+            #area-cetak, #area-cetak * { visibility: visible; }
+            #area-cetak { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- TAMPILAN BARU: Halaman Login dengan ikon dan gradient -->
+    <div id="login-container" class="fixed inset-0 flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white p-8 rounded-xl shadow-2xl text-center">
+            <svg class="mx-auto h-12 w-auto text-sky-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75l3 3m0 0l3-3m-3 3v-7.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <h1 class="text-2xl font-bold text-slate-800 mt-4 mb-2">selamat datang di penjadwalan kelas SMAN 1 DRAMAGA</h1>
+            <p class="text-slate-500 mb-6">Silakan login untuk melanjutkan</p>
+            <div class="space-y-4">
+                <div>
+                    <select id="loginRole" class="mt-1 block w-full p-3 border border-slate-300 rounded-md shadow-sm focus:ring-sky-500 focus:border-sky-500 text-base" onchange="handleRoleChange()">
+                        <option value="">-- Pilih Peran --</option>
+                        <option value="admin">Admin</option>
+                        <option value="guru">Guru</option>
+                        <option value="siswa">Siswa</option>
+                    </select>
+                </div>
+                <div id="login-details" style="display: none;">
+                     <label for="loginName" id="loginNameLabel" class="sr-only">Nama:</label>
+                    <select id="loginName" class="mt-1 block w-full p-3 border border-slate-300 rounded-md shadow-sm focus:ring-sky-500 focus:border-sky-500 text-base">
+                    </select>
+                </div>
+                <button onclick="login()" class="btn-primary py-3">
+                    Masuk
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Konten Aplikasi Utama -->
+    <div id="app-container" class="max-w-7xl mx-auto p-4 sm:p-8" style="display: none;">
+        <header class="flex flex-wrap justify-between items-center mb-8 no-print gap-4">
+            <div>
+                 <h1 class="text-4xl font-bold text-slate-900 bg-clip-text text-transparent bg-gradient-to-r from-sky-600 to-cyan-500">
+                    Aplikasi Penjadwalan
+                </h1>
+                <p class="text-slate-600 mt-1">Anda login sebagai <span id="info-pengguna" class="font-bold text-sky-700"></span></p>
+            </div>
+            <button onclick="logout()" class="bg-rose-500 text-white px-5 py-2 rounded-md font-semibold hover:bg-rose-600 transition shadow-sm">
+                Logout
+            </button>
+        </header>
+
+        <!-- Pilihan Mode Tampilan (Hanya untuk Admin) -->
+        <div id="view-mode-panel" class="card no-print">
+            <h2 class="text-2xl font-bold mb-4 text-slate-800">Mode Tampilan</h2>
+             <div class="flex flex-wrap gap-4 items-center">
+                <div class="flex items-center">
+                    <input type="radio" id="modeAdmin" name="viewMode" value="admin" onchange="ubahModeTampilan('admin')">
+                    <label for="modeAdmin" class="ml-2 font-medium">Admin</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="radio" id="modeGuru" name="viewMode" value="guru" onchange="ubahModeTampilan('guru')">
+                    <label for="modeGuru" class="ml-2 font-medium">Guru</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="radio" id="modeSiswa" name="viewMode" value="siswa" onchange="ubahModeTampilan('siswa')">
+                    <label for="modeSiswa" class="ml-2 font-medium">Siswa</label>
+                </div>
+            </div>
+            <div id="kontrolGuru" class="mt-4" style="display: none;">
+                <label for="pilihGuruTampilan" class="font-semibold">Pilih Guru:</label>
+                <select id="pilihGuruTampilan" class="p-2 border rounded-md ml-2" onchange="renderJadwalGuru()"></select>
+            </div>
+            <div id="kontrolSiswa" class="mt-4" style="display: none;">
+                <label for="pilihKelasTampilan" class="font-semibold">Pilih Kelas:</label>
+                <select id="pilihKelasTampilan" class="p-2 border rounded-md ml-2" onchange="renderJadwalSiswa()"></select>
+            </div>
+        </div>
+
+
+        <!-- Bagian Input Data Master (Hanya Admin) -->
+        <div id="panelAdmin">
+            <div class="card no-print">
+                <h2 class="text-2xl font-bold mb-4 border-b pb-2 text-slate-800">1. Input Data Master</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Input Guru -->
+                    <div>
+                        <h3 class="font-semibold text-lg mb-2">Guru</h3>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="namaGuru" placeholder="Nama Guru" class="w-full p-2 border rounded-md">
+                            <button onclick="tambahGuru()" class="btn-secondary">Tambah</button>
+                        </div>
+                        <ul id="daftarGuru" class="list-disc pl-5 text-slate-700"></ul>
+                    </div>
+                    <!-- Input Mata Pelajaran -->
+                    <div>
+                        <h3 class="font-semibold text-lg mb-2">Mata Pelajaran</h3>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="namaMapel" placeholder="Nama Mapel" class="w-full p-2 border rounded-md">
+                            <button onclick="tambahMapel()" class="btn-secondary">Tambah</button>
+                        </div>
+                        <ul id="daftarMapel" class="list-disc pl-5 text-slate-700"></ul>
+                    </div>
+                    <!-- Input Ruang Kelas -->
+                    <div>
+                        <h3 class="font-semibold text-lg mb-2">Ruang Kelas</h3>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="namaRuang" placeholder="Nama Ruang" class="w-full p-2 border rounded-md">
+                            <button onclick="tambahRuang()" class="btn-secondary">Tambah</button>
+                        </div>
+                        <ul id="daftarRuang" class="list-disc pl-5 text-slate-700"></ul>
+                    </div>
+                    <!-- Input Kelas (Rombel) -->
+                    <div>
+                        <h3 class="font-semibold text-lg mb-2">Kelas (Rombel)</h3>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="namaKelas" placeholder="Nama Kelas" class="w-full p-2 border rounded-md">
+                            <button onclick="tambahKelas()" class="btn-secondary">Tambah</button>
+                        </div>
+                        <ul id="daftarKelas" class="list-disc pl-5 text-slate-700"></ul>
+                    </div>
+                    <!-- FITUR BARU: Input Siswa -->
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-lg mb-2">Siswa</h3>
+                        <div class="flex items-center gap-2 mb-3">
+                            <input type="text" id="namaSiswa" placeholder="Nama Siswa" class="w-full p-2 border rounded-md">
+                            <select id="pilihKelasUntukSiswa" class="p-2 border rounded-md"></select>
+                            <button onclick="tambahSiswa()" class="btn-secondary">Tambah</button>
+                        </div>
+                        <ul id="daftarSiswa" class="list-disc pl-5 text-slate-700 columns-2"></ul>
+                    </div>
+                </div>
+                <div class="mt-6 border-t pt-4">
+                     <h3 class="font-semibold text-lg mb-2">Alokasi Guru & Mapel</h3>
+                     <div class="flex flex-wrap items-center gap-4">
+                         <select id="pilihGuruAlokasi" class="p-2 border rounded-md"></select>
+                         <select id="pilihMapelAlokasi" class="p-2 border rounded-md"></select>
+                         <button onclick="alokasiGuruMapel()" class="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition shadow-sm">Alokasikan</button>
+                     </div>
+                     <div class="mt-3">
+                        <p class="text-sm text-slate-500">Alokasi saat ini:</p>
+                        <div id="daftarAlokasi" class="text-sm text-slate-700"></div>
+                     </div>
+                </div>
+            </div>
+
+            <!-- Tombol Aksi (Hanya Admin) -->
+            <div class="card text-center no-print">
+                <h2 class="text-2xl font-bold mb-4 text-slate-800">2. Proses Jadwal</h2>
+                <div class="flex justify-center gap-4">
+                    <button onclick="buatJadwalOtomatis()" class="bg-indigo-600 text-white px-6 py-3 rounded-md font-semibold hover:bg-indigo-700 text-lg transition shadow-md hover:shadow-xl">
+                        Buat Jadwal Otomatis
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Area Tampilan Jadwal -->
+        <div id="area-cetak">
+            <div class="flex justify-between items-center mb-4">
+                 <h2 class="text-3xl font-bold text-slate-800" id="judulJadwal">Jadwal Pelajaran</h2>
+                 <button onclick="cetakJadwal()" class="bg-slate-600 text-white px-4 py-2 rounded-md font-semibold hover:bg-slate-700 no-print transition shadow-sm">
+                    Cetak Jadwal
+                </button>
+            </div>
+            <div id="tampilanJadwal" class="space-y-12">
+                <!-- Jadwal akan ditampilkan di sini -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal untuk Edit Jadwal -->
+    <div id="editModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center" style="display: none;">
+        <div class="bg-white p-6 rounded-lg shadow-xl w-full max-w-md no-print">
+            <h3 class="text-xl font-bold mb-4">Edit Slot Jadwal</h3>
+            <p id="infoSlot" class="mb-4 text-slate-600"></p>
+            <div class="space-y-4">
+                <div>
+                    <label for="editMapel" class="block text-sm font-medium text-slate-700">Mata Pelajaran:</label>
+                    <select id="editMapel" class="mt-1 block w-full p-2 border border-slate-300 rounded-md"></select>
+                </div>
+                 <div>
+                    <label for="editGuru" class="block text-sm font-medium text-slate-700">Guru:</label>
+                    <select id="editGuru" class="mt-1 block w-full p-2 border border-slate-300 rounded-md"></select>
+                </div>
+                <div>
+                    <label for="editRuang" class="block text-sm font-medium text-slate-700">Ruang:</label>
+                    <select id="editRuang" class="mt-1 block w-full p-2 border border-slate-300 rounded-md"></select>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="hapusSlot()" class="bg-rose-500 text-white px-4 py-2 rounded-md hover:bg-rose-600">Hapus Slot</button>
+                <button onclick="tutupModal()" class="bg-slate-300 text-slate-800 px-4 py-2 rounded-md hover:bg-slate-400">Batal</button>
+                <button onclick="simpanPerubahan()" class="bg-sky-500 text-white px-4 py-2 rounded-md hover:bg-sky-600">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- 1. CONTOH STRUKTUR DATABASE ---
+        let guru = [ { id: 1, nama: 'Pak Anton' }, { id: 2, nama: 'Bu Dina' }, { id: 3, nama: 'Pak Eko' } ];
+        let mapel = [ { id: 1, nama: 'Matematika' }, { id: 2, nama: 'Fisika' }, { id: 3, nama: 'Biologi' }, { id: 4, nama: 'Kimia' } ];
+        let ruang = [ { id: 1, nama: 'R-01' }, { id: 2, nama: 'R-02' }, { id: 3, nama: 'Lab Fisika' } ];
+        let kelas = [ { id: 1, nama: 'Kelas 10A' }, { id: 2, nama: 'Kelas 10B' } ];
+        let alokasi = [ { guruId: 1, mapelId: 1 }, { guruId: 2, mapelId: 2 }, { guruId: 2, mapelId: 4 }, { guruId: 3, mapelId: 3 } ];
+        let siswa = [
+            { id: 1, nama: 'Budi Hartono', kelasId: 1 }, { id: 2, nama: 'Ani Lestari', kelasId: 1 },
+            { id: 3, nama: 'Candra Wijaya', kelasId: 2 }, { id: 4, nama: 'Dewi Anggraini', kelasId: 2 },
+        ];
+        let jadwal = {};
+        const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+        const JAM_PELAJARAN = ['07:00-08:00', '08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00'];
+        let currentMode = 'admin';
+        let currentEditInfo = null;
+        let currentUser = null;
+
+        // TAMPILAN BARU: Fungsi untuk memberi warna pada jadwal
+        const mapelColors = [
+            'bg-sky-100 text-sky-800', 'bg-amber-100 text-amber-800', 'bg-emerald-100 text-emerald-800', 
+            'bg-rose-100 text-rose-800', 'bg-violet-100 text-violet-800', 'bg-cyan-100 text-cyan-800'
+        ];
+        const mapelBorderColors = [
+            'border-sky-300', 'border-amber-300', 'border-emerald-300',
+            'border-rose-300', 'border-violet-300', 'border-cyan-300'
+        ]
+        function getMapelColor(mapelId) {
+            if (!mapelId) return { bg: 'bg-slate-50', border: 'border-slate-200' };
+            const index = mapelId % mapelColors.length;
+            return { bg: mapelColors[index], border: mapelBorderColors[index] };
+        }
+        
+        // --- FUNGSI LOGIN & LOGOUT ---
+        function handleRoleChange() {
+            const role = document.getElementById('loginRole').value;
+            const detailsDiv = document.getElementById('login-details');
+            const nameSelect = document.getElementById('loginName');
+            const nameLabel = document.getElementById('loginNameLabel');
+            nameSelect.innerHTML = '';
+            if (role === 'guru') {
+                nameLabel.textContent = 'Pilih Nama Guru:';
+                populateSelect('loginName', guru, 'id', 'nama', '-- Pilih Nama --');
+                detailsDiv.style.display = 'block';
+            } else if (role === 'siswa') {
+                nameLabel.textContent = 'Pilih Nama Siswa:';
+                populateSelect('loginName', siswa, 'id', 'nama', '-- Pilih Nama --');
+                detailsDiv.style.display = 'block';
+            } else {
+                detailsDiv.style.display = 'none';
+            }
+        }
+        function login() {
+            const role = document.getElementById('loginRole').value;
+            const selectedId = document.getElementById('loginName').value;
+            if (!role) { alert('Silakan pilih peran Anda.'); return; }
+            if ((role === 'guru' || role === 'siswa') && !selectedId) { alert('Silakan pilih nama Anda.'); return; }
+            currentUser = { role: role, id: parseInt(selectedId) || null };
+            document.getElementById('login-container').style.display = 'none';
+            document.getElementById('app-container').style.display = 'block';
+            const viewModePanel = document.getElementById('view-mode-panel');
+            const infoPengguna = document.getElementById('info-pengguna');
+            if (role === 'admin') {
+                infoPengguna.textContent = "Admin";
+                viewModePanel.style.display = 'block';
+                document.getElementById('modeAdmin').checked = true;
+                ubahModeTampilan('admin');
+            } else if (role === 'guru') {
+                const guruTerpilih = guru.find(g => g.id === currentUser.id);
+                infoPengguna.textContent = `Guru: ${guruTerpilih.nama}`;
+                viewModePanel.style.display = 'none';
+                ubahModeTampilan('guru', currentUser.id);
+            } else if (role === 'siswa') {
+                const siswaTerpilih = siswa.find(s => s.id === currentUser.id);
+                const kelasSiswa = kelas.find(k => k.id === siswaTerpilih.kelasId);
+                currentUser.kelasId = siswaTerpilih.kelasId; // Simpan kelasId siswa
+                infoPengguna.textContent = `Siswa: ${siswaTerpilih.nama} (${kelasSiswa.nama})`;
+                viewModePanel.style.display = 'none';
+                ubahModeTampilan('siswa', siswaTerpilih.kelasId);
+            }
+        }
+        function logout() {
+            currentUser = null;
+            document.getElementById('login-container').style.display = 'flex';
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('loginRole').value = '';
+            document.getElementById('login-details').style.display = 'none';
+        }
+
+        // --- FUNGSI DATA MASTER ---
+        function renderAll() {
+            renderList('daftarGuru', guru, 'nama'); renderList('daftarMapel', mapel, 'nama'); renderList('daftarRuang', ruang, 'nama'); renderList('daftarKelas', kelas, 'nama');
+            renderSiswa(); renderAlokasi();
+            populateSelect('pilihGuruAlokasi', guru, 'id', 'nama', '-- Pilih Guru --'); populateSelect('pilihMapelAlokasi', mapel, 'id', 'nama', '-- Pilih Mapel --');
+            populateSelect('pilihGuruTampilan', guru, 'id', 'nama', '-- Pilih Guru --'); populateSelect('pilihKelasTampilan', kelas, 'id', 'nama', '-- Pilih Kelas --');
+            populateSelect('pilihKelasUntukSiswa', kelas, 'id', 'nama', '-- Pilih Kelas --');
+        }
+        function renderList(elementId, data, property) {
+            const listElement = document.getElementById(elementId); listElement.innerHTML = '';
+            data.forEach(item => { const li = document.createElement('li'); li.textContent = item[property]; listElement.appendChild(li); });
+        }
+        function renderSiswa() {
+            const listElement = document.getElementById('daftarSiswa'); listElement.innerHTML = '';
+            siswa.forEach(s => {
+                const kelasSiswa = kelas.find(k => k.id === s.kelasId)?.nama || 'N/A';
+                const li = document.createElement('li'); li.textContent = `${s.nama} (${kelasSiswa})`; listElement.appendChild(li);
+            });
+        }
+        function populateSelect(elementId, data, valueProp, textProp, placeholder) {
+            const select = document.getElementById(elementId); select.innerHTML = '';
+            if (placeholder) { select.innerHTML += `<option value="">${placeholder}</option>`; }
+            data.forEach(item => { const option = document.createElement('option'); option.value = item[valueProp]; option.textContent = item[textProp]; select.appendChild(option); });
+        }
+        function tambahItem(dataArray, inputId, propertyName) {
+            const input = document.getElementById(inputId); const nama = input.value.trim();
+            if (nama) { const newId = dataArray.length > 0 ? Math.max(...dataArray.map(d => d.id)) + 1 : 1; dataArray.push({ id: newId, [propertyName]: nama }); input.value = ''; renderAll(); } else { alert('Nama tidak boleh kosong!'); }
+        }
+        function tambahGuru() { tambahItem(guru, 'namaGuru', 'nama'); }
+        function tambahMapel() { tambahItem(mapel, 'namaMapel', 'nama'); }
+        function tambahRuang() { tambahItem(ruang, 'namaRuang', 'nama'); }
+        function tambahKelas() { tambahItem(kelas, 'namaKelas', 'nama'); }
+        function tambahSiswa() {
+            const input = document.getElementById('namaSiswa'); const nama = input.value.trim(); const kelasId = parseInt(document.getElementById('pilihKelasUntukSiswa').value);
+            if (nama && kelasId) { const newId = siswa.length > 0 ? Math.max(...siswa.map(s => s.id)) + 1 : 1; siswa.push({ id: newId, nama: nama, kelasId: kelasId }); input.value = ''; renderAll(); } else { alert('Nama siswa dan kelas harus diisi!'); }
+        }
+        function alokasiGuruMapel() {
+            const guruId = parseInt(document.getElementById('pilihGuruAlokasi').value); const mapelId = parseInt(document.getElementById('pilihMapelAlokasi').value);
+            if (isNaN(guruId) || isNaN(mapelId)) { alert('Pilih guru dan mata pelajaran.'); return; }
+            if(!alokasi.some(a => a.guruId === guruId && a.mapelId === mapelId)) { alokasi.push({ guruId, mapelId }); renderAlokasi(); } else { alert('Alokasi ini sudah ada.'); }
+        }
+        function renderAlokasi() {
+            const container = document.getElementById('daftarAlokasi');
+            container.innerHTML = alokasi.map(a => { const guruNama = guru.find(g => g.id === a.guruId)?.nama || 'N/A'; const mapelNama = mapel.find(m => m.id === a.mapelId)?.nama || 'N/A'; return `<span class="inline-block bg-slate-200 rounded-full px-3 py-1 text-sm font-semibold text-slate-700 mr-2 mb-2">${guruNama} &rarr; ${mapelNama}</span>`; }).join('');
+        }
+        
+        // --- LOGIKA JADWAL OTOMATIS ---
+        function buatJadwalOtomatis() {
+            jadwal = {}; 
+            kelas.forEach(k => {
+                jadwal[k.id] = {}; let mapelUntukKelas = shuffleArray([...alokasi]);
+                HARI.forEach(h => {
+                    jadwal[k.id][h] = {};
+                    JAM_PELAJARAN.forEach(j => {
+                        jadwal[k.id][h][j] = null; 
+                        if (mapelUntukKelas.length > 0) {
+                            for (let i = 0; i < mapelUntukKelas.length; i++) {
+                                let alokasiCoba = mapelUntukKelas[i]; let ruangCoba = ruang[Math.floor(Math.random() * ruang.length)];
+                                const guruBentrok = isGuruBentrok(alokasiCoba.guruId, h, j); const ruangBentrok = isRuangBentrok(ruangCoba.id, h, j);
+                                if (!guruBentrok && !ruangBentrok) { jadwal[k.id][h][j] = { mapelId: alokasiCoba.mapelId, guruId: alokasiCoba.guruId, ruangId: ruangCoba.id }; mapelUntukKelas.splice(i, 1); break; }
+                            }
+                        }
+                    });
+                });
+            });
+            alert('Jadwal otomatis berhasil dibuat!'); ubahModeTampilan(currentMode);
+        }
+        function isGuruBentrok(guruId, hari, jam) { for (const kelasId in jadwal) { if (jadwal[kelasId][hari]?.[jam]?.guruId === guruId) return true; } return false; }
+        function isRuangBentrok(ruangId, hari, jam) { for (const kelasId in jadwal) { if (jadwal[kelasId][hari]?.[jam]?.ruangId === ruangId) return true; } return false; }
+        function shuffleArray(array) { for (let i = array.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [array[i], array[j]] = [array[j], array[i]]; } return array; }
+        
+        // --- FUNGSI TAMPILAN JADWAL ---
+        function ubahModeTampilan(mode, id = null) {
+            currentMode = mode;
+            const panelAdmin = document.getElementById('panelAdmin'); const kontrolGuru = document.getElementById('kontrolGuru'); const kontrolSiswa = document.getElementById('kontrolSiswa');
+            panelAdmin.style.display = 'none'; kontrolGuru.style.display = 'none'; kontrolSiswa.style.display = 'none';
+            document.getElementById('tampilanJadwal').innerHTML = '<p class="text-center text-slate-500">Pilih mode tampilan dan opsi di atas untuk melihat jadwal.</p>';
+            document.getElementById('judulJadwal').textContent = "Jadwal Pelajaran";
+            if (mode === 'admin') { panelAdmin.style.display = 'block'; renderJadwalAdmin();
+            } else if (mode === 'guru') { if(currentUser.role === 'admin') kontrolGuru.style.display = 'block'; if (id) document.getElementById('pilihGuruTampilan').value = id; renderJadwalGuru();
+            } else if (mode === 'siswa') { if(currentUser.role === 'admin') kontrolSiswa.style.display = 'block'; if (id) document.getElementById('pilihKelasTampilan').value = id; renderJadwalSiswa(); }
+        }
+        function renderJadwalAdmin() {
+            const container = document.getElementById('tampilanJadwal'); container.innerHTML = ''; document.getElementById('judulJadwal').textContent = "Jadwal Semua Kelas (Admin)";
+            if (Object.keys(jadwal).length === 0) { container.innerHTML = '<p class="text-center text-slate-500">Jadwal belum dibuat.</p>'; return; }
+            kelas.forEach(k => { container.innerHTML += generateTabelJadwal(k.id, k.nama, true); });
+        }
+        function renderJadwalSiswa() {
+            const kelasId = (currentUser.role === 'siswa') ? currentUser.kelasId : parseInt(document.getElementById('pilihKelasTampilan').value);
+            const container = document.getElementById('tampilanJadwal');
+            if (!kelasId) { container.innerHTML = '<p class="text-center text-slate-500">Silakan pilih kelas.</p>'; document.getElementById('judulJadwal').textContent = "Jadwal Pelajaran"; return; }
+            const kelasTerpilih = kelas.find(k => k.id === kelasId); document.getElementById('judulJadwal').textContent = `Jadwal Kelas ${kelasTerpilih.nama}`;
+            container.innerHTML = generateTabelJadwal(kelasId, kelasTerpilih.nama, false);
+        }
+        function renderJadwalGuru() {
+            const guruId = (currentUser.role === 'guru') ? currentUser.id : parseInt(document.getElementById('pilihGuruTampilan').value);
+            const container = document.getElementById('tampilanJadwal');
+            if (!guruId) { container.innerHTML = '<p class="text-center text-slate-500">Silakan pilih guru.</p>'; document.getElementById('judulJadwal').textContent = "Jadwal Pelajaran"; return; }
+            const guruTerpilih = guru.find(g => g.id === guruId); document.getElementById('judulJadwal').textContent = `Jadwal Mengajar ${guruTerpilih.nama}`;
+            let tableHtml = `<div class="card overflow-x-auto"><table class="w-full border-collapse text-center"><thead><tr class="bg-slate-200"><th class="p-3 border border-slate-300">Jam</th>${HARI.map(h => `<th class="p-3 border border-slate-300">${h}</th>`).join('')}</tr></thead><tbody>`;
+            JAM_PELAJARAN.forEach(jam => {
+                tableHtml += `<tr><td class="p-2 border border-slate-300 font-medium bg-slate-100">${jam}</td>`;
+                HARI.forEach(hari => {
+                    let content = `<div class="table-cell-content"><span class="text-slate-400 text-sm">--</span></div>`;
+                    for (const kelasId in jadwal) {
+                        const slot = jadwal[kelasId]?.[hari]?.[jam];
+                        if (slot && slot.guruId === guruId) {
+                            const mapelNama = mapel.find(m => m.id === slot.mapelId)?.nama || 'N/A'; const kelasNama = kelas.find(k => k.id === parseInt(kelasId))?.nama || 'N/A'; const ruangNama = ruang.find(r => r.id === slot.ruangId)?.nama || 'N/A';
+                            const colors = getMapelColor(slot.mapelId);
+                            content = `<div class="table-cell-content border ${colors.bg} ${colors.border}"><div class="font-bold">${mapelNama}</div><div class="text-sm">di ${kelasNama}</div><div class="text-xs mt-1"><span class="bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">${ruangNama}</span></div></div>`;
+                            break;
+                        }
+                    }
+                    tableHtml += `<td class="p-1 border border-slate-300">${content}</td>`;
+                });
+                tableHtml += `</tr>`;
+            });
+            tableHtml += `</tbody></table></div>`; container.innerHTML = tableHtml;
+        }
+        function generateTabelJadwal(kelasId, namaKelas, isAdmin) {
+            const jadwalKelas = jadwal[kelasId] || {};
+            let tableHtml = `<div class="card overflow-x-auto"><h3 class="text-xl font-bold mb-4">${namaKelas}</h3><table class="w-full border-collapse text-center"><thead><tr class="bg-slate-200"><th class="p-3 border border-slate-300">Jam</th>${HARI.map(h => `<th class="p-3 border border-slate-300">${h}</th>`).join('')}</tr></thead><tbody>`;
+            JAM_PELAJARAN.forEach(jam => {
+                tableHtml += `<tr><td class="p-2 border border-slate-300 font-medium bg-slate-100">${jam}</td>`;
+                HARI.forEach(hari => {
+                    const slot = jadwalKelas[hari]?.[jam];
+                    const canEditClass = isAdmin ? 'editable-cell' : ''; const editHandler = isAdmin ? `onclick="bukaModalEdit('${kelasId}', '${hari}', '${jam}')"` : '';
+                    let content = '';
+                    if (slot) {
+                        const mapelNama = mapel.find(m => m.id === slot.mapelId)?.nama || 'N/A'; const guruNama = guru.find(g => g.id === slot.guruId)?.nama || 'N/A'; const ruangNama = ruang.find(r => r.id === slot.ruangId)?.nama || 'N/A';
+                        const colors = getMapelColor(slot.mapelId);
+                        content = `<div class="table-cell-content border ${colors.bg} ${colors.border}"><div class="font-bold">${mapelNama}</div><div class="text-sm">${guruNama}</div><div class="text-xs mt-1"><span class="bg-white/70 text-slate-600 px-2 py-0.5 rounded-full">${ruangNama}</span></div></div>`;
+                    } else { content = `<div class="table-cell-content"><span class="text-slate-400 text-sm">Kosong</span></div>`; }
+                    tableHtml += `<td class="p-1 border border-slate-300 ${canEditClass}" ${editHandler}>${content}</td>`;
+                });
+                tableHtml += `</tr>`;
+            });
+            tableHtml += `</tbody></table></div>`; return tableHtml;
+        }
+
+        // --- FUNGSI EDIT & CETAK ---
+        function bukaModalEdit(kelasId, hari, jam) {
+            if (currentUser.role !== 'admin') return;
+            currentEditInfo = { kelasId:parseInt(kelasId), hari, jam }; const modal = document.getElementById('editModal'); const infoSlot = document.getElementById('infoSlot');
+            const kelasNama = kelas.find(k => k.id === parseInt(kelasId))?.nama; infoSlot.textContent = `Kelas: ${kelasNama} | Hari: ${hari} | Jam: ${jam}`;
+            populateSelect('editMapel', mapel, 'id', 'nama', '-- Pilih Mapel --'); populateSelect('editGuru', guru, 'id', 'nama', '-- Pilih Guru --'); populateSelect('editRuang', ruang, 'id', 'nama', '-- Pilih Ruang --');
+            const slot = jadwal[parseInt(kelasId)]?.[hari]?.[jam];
+            if (slot) { document.getElementById('editMapel').value = slot.mapelId; document.getElementById('editGuru').value = slot.guruId; document.getElementById('editRuang').value = slot.ruangId; } else { document.getElementById('editMapel').value = ""; document.getElementById('editGuru').value = ""; document.getElementById('editRuang').value = ""; }
+            modal.style.display = 'flex';
+        }
+        function tutupModal() { document.getElementById('editModal').style.display = 'none'; currentEditInfo = null; }
+        function simpanPerubahan() {
+            if (!currentEditInfo) return;
+            const { kelasId, hari, jam } = currentEditInfo; const mapelId = parseInt(document.getElementById('editMapel').value); const guruId = parseInt(document.getElementById('editGuru').value); const ruangId = parseInt(document.getElementById('editRuang').value);
+            if (!mapelId || !guruId || !ruangId) { alert("Harap pilih Mapel, Guru, dan Ruang."); return; }
+            const guruBentrok = isGuruBentrokManual(guruId, hari, jam, kelasId); const ruangBentrok = isRuangBentrokManual(ruangId, hari, jam, kelasId);
+            if (guruBentrok) { alert(`JADWAL BENTROK! Guru ini sudah mengajar di kelas lain.`); return; }
+            if (ruangBentrok) { alert(`JADWAL BENTROK! Ruang ini sudah dipakai oleh kelas lain.`); return; }
+            if (!jadwal[kelasId]) jadwal[kelasId] = {}; if (!jadwal[kelasId][hari]) jadwal[kelasId][hari] = {};
+            jadwal[kelasId][hari][jam] = { mapelId, guruId, ruangId }; tutupModal(); renderJadwalAdmin();
+        }
+        function hapusSlot() {
+            if (!currentEditInfo) return; const { kelasId, hari, jam } = currentEditInfo;
+            if (jadwal[kelasId]?.[hari]?.[jam]) { jadwal[kelasId][hari][jam] = null; }
+            tutupModal(); renderJadwalAdmin();
+        }
+        function isGuruBentrokManual(guruId, hari, jam, kelasIdAbaikan) { for (const kelasId in jadwal) { if (parseInt(kelasId) === kelasIdAbaikan) continue; if (jadwal[kelasId][hari]?.[jam]?.guruId === guruId) return true; } return false; }
+        function isRuangBentrokManual(ruangId, hari, jam, kelasIdAbaikan) { for (const kelasId in jadwal) { if (parseInt(kelasId) === kelasIdAbaikan) continue; if (jadwal[kelasId][hari]?.[jam]?.ruangId === ruangId) return true; } return false; }
+        function cetakJadwal() { window.print(); }
+        
+        // --- INISIALISASI APLIKASI ---
+        window.onload = () => { renderAll(); };
+    </script>
+</body>
+</html>
+
+
+
+
